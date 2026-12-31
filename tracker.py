@@ -5,7 +5,7 @@
 # My plan:
 #
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from data import CHECKINS, GOALS, RAW_LOG, TODAY
 
@@ -107,16 +107,73 @@ def weekly_streaks(checkins, resolution, per_week, today):
 
 
 # -------- Level 5 --------
+# Helper: turn a typed date into "2027-01-13" form, or None if it's bad.
+def parse_date(text):
+    if "-" in text and len(text) != 10: 
+        return None
+    for pattern in ("%Y-%m-%d", "%m/%d/%Y"):
+        try:
+            return datetime.strptime(text, pattern).date().isoformat()
+        except ValueError:
+            pass  
+    return None
+
+
+# Helper: remove the most recently typed check in for this resolution.
+# Returns True if it removed one, False if there was nothing to undo.
+def undo_last(checkins, resolution):
+    for i in range(len(checkins) - 1, -1, -1):  # last item back to the first
+        if checkins[i][1] == resolution:
+            checkins.pop(i)
+            return True
+    return False
+
+
 # Turn the messy log into check ins. Returns (checkins, bad_lines).
 def clean_log(lines, goals, today):
-    return None
+    checkins = []
+    bad_lines = []
+    for number, line in enumerate(lines, start=1):
+        parts = [part.strip().lower() for part in line.split(",")]
+        if len(parts) != 2:
+            bad_lines.append(number)
+            continue
+
+        first, resolution = parts
+        if first == "undo":
+            if not undo_last(checkins, resolution):
+                bad_lines.append(number)
+            continue
+
+        day = parse_date(first)
+        if day is None or day > today or resolution not in goals:
+            bad_lines.append(number)
+        else:
+            checkins.append((day, resolution))
+    return (checkins, bad_lines)
 
 
 # One row per resolution: (resolution, days, longest, current, unit).
 def report(lines, goals, today):
-    return None
+    checkins, bad_lines = clean_log(lines, goals, today)
+    rows = []
+    for resolution, goal in goals.items():
+        days = days_done(checkins, resolution)
+        if goal == "daily":
+            longest, current = freeze_streaks(checkins, resolution, today)
+            unit = "days"
+        else:
+            longest, current = weekly_streaks(checkins, resolution, goal, today)
+            unit = "weeks"
+        rows.append((resolution, days, longest, current, unit))
+    # -row[1] puts the most days first; row[0] breaks ties by name.
+    rows.sort(key=lambda row: (-row[1], row[0]))
+    return rows
 
 
 if __name__ == "__main__":
     # Try your functions here.
-    print(days_done(CHECKINS, "read"))
+    for name in GOALS:
+        print(name, "days done:", days_done(CHECKINS, name))
+    for row in report(RAW_LOG, GOALS, TODAY):
+        print(row)
