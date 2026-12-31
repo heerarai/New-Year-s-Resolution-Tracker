@@ -74,9 +74,36 @@ def freeze_streaks(checkins, resolution, today):
 
 
 # -------- Level 4 --------
+# Helper: the Monday of the week this day is in. Monday's weekday() is 0.
+def get_monday(day):
+    return day - timedelta(days=day.weekday())
+
+
 # (longest, current) streak of weeks in a row that met the goal.
 def weekly_streaks(checkins, resolution, per_week, today):
-    return None
+    days = get_days(checkins, resolution)
+    if not days:
+        return (0, 0)
+
+    today = date.fromisoformat(today)
+    days_in_week = {}  # Monday of the week -> how many days were done
+    for day in days:
+        if day <= today:
+            monday = get_monday(day)
+            days_in_week[monday] = days_in_week.get(monday, 0) + 1
+
+    this_week = get_monday(today)
+    longest = 0
+    current = 0
+    week = get_monday(min(days))
+    while week <= this_week:
+        if days_in_week.get(week, 0) >= per_week:
+            current += 1
+            longest = max(longest, current)
+        elif week < this_week:  # this week isn't over, so it can't break it
+            current = 0
+        week += timedelta(days=7)
+    return (longest, current)
 
 
 # -------- Level 5 --------
