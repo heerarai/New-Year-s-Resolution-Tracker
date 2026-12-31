@@ -11,9 +11,19 @@ from data import CHECKINS, GOALS, RAW_LOG, TODAY
 
 
 # -------- Level 1 --------
+# Helper: the set of days with a check in for this resolution.
+# A set keeps each day once, so checking in twice still counts as one day.
+def get_days(checkins, resolution):
+    days = set()
+    for day, name in checkins:
+        if name == resolution:
+            days.add(date.fromisoformat(day))
+    return days
+
+
 # How many different days have a check in for this resolution.
 def days_done(checkins, resolution):
-    return None
+    return len(get_days(checkins, resolution))
 
 
 # -------- Level 2 --------
